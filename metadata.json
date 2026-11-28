@@ -1,0 +1,6 @@
+{
+  "name": "Odisha Explorer AI",
+  "description": "Smart Odisha Travel Planner for discovering Odisha's heritage, coastlines, wildlife, and personalized itineraries.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

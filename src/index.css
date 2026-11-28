@@ -1,0 +1,127 @@
+@import "tailwindcss";
+
+@theme {
+  /* Brand Palette */
+  --color-forest: #173D32;
+  --color-forest-hover: #112F26;
+  --color-forest-soft: #235345;
+  --color-ivory: #F8F5EE;
+  --color-ivory-muted: #EFEAE0;
+  --color-terracotta: #C66A43;
+  --color-terracotta-dark: #A5502D;
+  --color-gold: #D6B56D;
+  --color-gold-soft: #E8D5A7;
+  --color-charcoal: #252824;
+  --color-charcoal-muted: #525750;
+  --color-surface: #FFFFFF;
+
+  /* Borders & Hairlines */
+  --color-border-subtle: #E2DCD0;
+  --color-border-strong: #C9C0B0;
+
+  /* Semantic Status Colors */
+  --color-status-info: #173D32;
+  --color-status-warning: #9A5B13;
+  --color-status-error: #A63628;
+  --color-status-success: #1E5A3E;
+
+  /* shadcn Semantic Tokens (mapped to Odisha Explorer AI palette) */
+  --color-background: #F8F5EE;
+  --color-foreground: #252824;
+  --color-muted: #EFEAE0;
+  --color-muted-foreground: #525750;
+  --color-primary: #173D32;
+  --color-primary-foreground: #FFFFFF;
+  --color-secondary: #EFEAE0;
+  --color-secondary-foreground: #173D32;
+  --color-ring: #C66A43;
+
+  /* Typography */
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Spacing & Layout */
+  --spacing-container: 75rem;
+  --spacing-section-sm: 2.5rem;
+  --spacing-section-lg: 3.5rem;
+
+  /* Radii */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+
+  /* Elevation */
+  --shadow-subtle: 0 1px 2px rgba(37, 40, 36, 0.05), 0 6px 20px rgba(23, 61, 50, 0.04);
+  --shadow-elevated: 0 10px 30px rgba(23, 61, 50, 0.09);
+
+  /* Motion */
+  --ease-editorial: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root {
+  --oe-forest: #173D32;
+  --oe-forest-hover: #112F26;
+  --oe-ivory: #F8F5EE;
+  --oe-ivory-muted: #EFEAE0;
+  --oe-terracotta: #C66A43;
+  --oe-terracotta-dark: #A5502D;
+  --oe-gold: #D6B56D;
+  --oe-charcoal: #252824;
+  --oe-charcoal-muted: #525750;
+  --oe-white: #FFFFFF;
+  --oe-border: #E2DCD0;
+  --oe-border-strong: #C9C0B0;
+  --oe-focus-ring: #C66A43;
+  --oe-transition-fast: 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  --oe-transition-base: 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@layer base {
+  html {
+    background-color: var(--oe-ivory);
+    color: var(--oe-charcoal);
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--oe-ivory);
+    color: var(--oe-charcoal);
+    line-height: 1.58;
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    color: var(--oe-charcoal);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--oe-focus-ring);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
