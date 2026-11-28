@@ -13,18 +13,22 @@ import {
   Trash2,
   Wallet,
 } from 'lucide-react';
+import { OdishaDestinationsMap } from '@/src/components/maps/OdishaDestinationsMap';
 import { Button, LinkButton } from '@/src/components/ui/Button';
 import { Card, DestinationCard } from '@/src/components/ui/Card';
 import { DestinationImage } from '@/src/components/ui/DestinationImage';
 import { Alert, EmptyState, ErrorState, LoadingState } from '@/src/components/ui/Feedback';
 import { PageContainer, SectionHeader } from '@/src/components/ui/Typography';
+import { DestinationWeatherCard } from '@/src/components/weather/DestinationWeatherCard';
 import { useDocumentTitle } from '@/src/hooks/useDocumentTitle';
 import { useTripDraft } from '@/src/lib/tripDraft';
 import {
   DestinationServiceError,
   fetchDestinationBySlug,
 } from '@/src/services/destinationService';
+import { resolveDestinationCoordinates } from '@/src/services/externalDataService';
 import type { Destination } from '@/src/types/destination';
+import type { MapStopPoint } from '@/src/types/externalData';
 
 export function DestinationDetailPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -135,6 +139,13 @@ export function DestinationDetailPage() {
   }
 
   const addedToTrip = isInDraft(destination.slug);
+  const singleStop: MapStopPoint = {
+    slug: destination.slug,
+    name: destination.name,
+    region: destination.region,
+    subtitle: destination.location,
+    coordinates: resolveDestinationCoordinates(destination.slug, destination.coordinates),
+  };
 
   function handleAddToTrip() {
     if (!destination) return;
@@ -337,12 +348,45 @@ export function DestinationDetailPage() {
             </Card>
 
             <Alert tone="info" title="Verify current local schedules before travel">
-              This Phase 3 guide uses a temporary local dataset and intentionally avoids invented
-              star ratings, ticket prices, or daily opening hours. Always verify official timings,
-              sanctuary permits, and weather advisories closer to your trip.
+              This guide intentionally avoids unverified live hotel availability, ticket prices,
+              transport schedules, or daily opening hours. Always verify official temple or monument
+              timings, sanctuary permits, and India Meteorological Department advisories closer to
+              your trip.
             </Alert>
           </div>
         </div>
+
+        {/* Location Map, Directions & Live Weather Forecast */}
+        <section
+          aria-labelledby="location-weather-heading"
+          className="space-y-4 border-t border-border-subtle pt-8"
+        >
+          <SectionHeader
+            headingId="location-weather-heading"
+            eyebrow="Maps & Weather"
+            title={`Location, route links & live weather for ${destination.name}`}
+            description="Check landmark location, open Google Maps directions, and inspect current weather conditions with outdoor activity alternatives when available."
+          />
+          <div className="grid gap-6 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <OdishaDestinationsMap
+                stops={[singleStop]}
+                originLabel="Bhubaneswar, Odisha"
+                heightClass="h-[320px] sm:h-[360px]"
+                title={`Location & Directions · ${destination.name}`}
+                subtitle={`Approximate landmark center in ${destination.location}. Open direct Google Maps directions from Bhubaneswar or customize your origin in Google Maps.`}
+              />
+            </div>
+            <div className="lg:col-span-5">
+              <DestinationWeatherCard
+                slug={destination.slug}
+                destinationName={destination.name}
+                seasonalGuidance={destination.seasonalGuidance}
+                days={3}
+              />
+            </div>
+          </div>
+        </section>
 
         {/* Nearby Destinations */}
         {nearbyDestinations.length > 0 && (

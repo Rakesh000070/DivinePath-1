@@ -186,28 +186,25 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'start-planning',
     question: 'How do I start planning a trip?',
     answer:
-      'Browse the Explore Destinations directory, filter by region, category, or budget style, and click "Add to My Trip" on any place to carry your shortlist directly into the Trip Planner page. Automated AI itinerary generation will be added in a future phase.',
-    statusLabel: 'AI itinerary generation coming in a later phase',
+      'Browse the Explore Destinations directory, filter by region, category, or budget style, and click "Add to My Trip" on any place to carry your shortlist into the Smart Trip Planner. Generate a day-by-day schedule using server-side Gemini AI or a clearly labelled sample-data template.',
   },
   {
     id: 'budget-planning',
     question: 'Can I plan according to my budget?',
     answer:
-      'You can filter destinations by qualitative budget style (Budget-friendly, Mid-range, or Comfort & resort) today. The interactive Budget Calculator will be activated in an upcoming phase to build itemized planning estimates.',
-    statusLabel: 'Interactive budget calculator coming in a later phase',
+      'Yes. Both the Budget Calculator and Smart Trip Planner compute deterministic INR estimates across 7 categories (travel, accommodation, food, local transport, sightseeing, activities, and miscellaneous), clearly distinguishing per-person, per-room, per-night, and group costs along with shortfall alerts and lower-cost alternatives.',
   },
   {
     id: 'save-plans',
     question: 'Can I save my travel plans?',
     answer:
-      'Your selected destinations stay in your browser session’s trip draft as you browse. Permanent cloud saving and cross-device accounts will arrive in a later phase once authentication and database storage are enabled.',
-    statusLabel: 'Accounts & database persistence coming in a later phase',
+      'You can explore destinations and generate itineraries without signing in. Creating a free traveler account lets you save private itineraries to My Trips, edit or duplicate plans, open multi-stop Google Maps routes, and export or print trip briefs.',
   },
   {
     id: 'estimates-vs-live',
     question: 'Are travel costs estimates or live prices?',
     answer:
-      'All budget tiers shown today—and future budget calculator totals—are planning guidance only, never live hotel tariffs, ticket fares, or guaranteed opening hours. Always verify current schedules and official fees before travelling.',
+      'All budget totals are deterministic planning estimates only—never live hotel tariffs, rail/bus fares, live seat availability, or guaranteed monument opening hours. Always verify official schedules, sanctuary permits, and IMD weather advisories before travelling.',
   },
 ];
 

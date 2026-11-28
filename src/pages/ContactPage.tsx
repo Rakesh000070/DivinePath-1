@@ -80,7 +80,7 @@ export function ContactPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Get in Touch · Phase 2 Foundation"
+        eyebrow="Feedback & Suggestions"
         title="Contact Odisha Explorer AI"
         description="Suggest an Odisha destination, share feedback on the travel guide, or let us know which regional circuits you would like prioritized next."
       />
@@ -88,9 +88,9 @@ export function ContactPage() {
       <PageContainer className="py-8 sm:py-10">
         <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
           <div className="space-y-4 lg:col-span-4">
-            <Alert tone="warning" title="Message delivery comes in a later phase">
-              This form validates your inputs locally using our accessible form controls, without
-              transmitting or storing messages in Phase 2.
+            <Alert tone="warning" title="Client-side validation preview only">
+              Backend email delivery is not configured in this deployment. This form validates your
+              inputs locally without transmitting or storing your message.
             </Alert>
 
             {validatedPreview && (

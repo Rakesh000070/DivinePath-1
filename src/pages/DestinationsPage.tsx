@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowRight, Search, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowRight, Map as MapIcon, Search, SlidersHorizontal, X } from 'lucide-react';
 import { Tabs, type Tab } from '@/components/ui/vercel-tabs';
+import { OdishaDestinationsMap } from '@/src/components/maps/OdishaDestinationsMap';
 import { Button, LinkButton } from '@/src/components/ui/Button';
 import { DestinationCard } from '@/src/components/ui/Card';
 import { Alert, EmptyState, ErrorState, LoadingState } from '@/src/components/ui/Feedback';
@@ -21,6 +22,7 @@ import {
   DestinationServiceError,
   fetchDestinations,
 } from '@/src/services/destinationService';
+import { resolveDestinationCoordinates } from '@/src/services/externalDataService';
 import type {
   BudgetTierSlug,
   Destination,
@@ -28,6 +30,7 @@ import type {
   OdishaRegionSlug,
   TourismCategorySlug,
 } from '@/src/types/destination';
+import type { MapStopPoint } from '@/src/types/externalData';
 
 const CATEGORY_TABS: Tab[] = [
   { id: 'all', label: 'All categories' },
@@ -78,6 +81,20 @@ export function DestinationsPage() {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [retryToken, setRetryToken] = useState(0);
+  const [showMap, setShowMap] = useState(true);
+
+  const mapStops = useMemo<MapStopPoint[]>(
+    () =>
+      destinations.map((dest) => ({
+        slug: dest.slug,
+        name: dest.name,
+        region: dest.region,
+        subtitle: dest.categoryLabel,
+        coordinates: resolveDestinationCoordinates(dest.slug, dest.coordinates),
+        detailHref: `/destinations/${dest.slug}`,
+      })),
+    [destinations],
+  );
 
   // Keep input aligned when URL changes externally (e.g., back/forward or header links)
   useEffect(() => {
@@ -273,6 +290,16 @@ export function DestinationsPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
+              <Button
+                variant="text"
+                size="sm"
+                onClick={() => setShowMap((prev) => !prev)}
+                aria-expanded={showMap}
+              >
+                <MapIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                {showMap ? 'Hide map' : 'Show map'}
+              </Button>
+
               {tripCount > 0 && (
                 <LinkButton to="/plan-trip" variant="text" size="sm">
                   My Trip Plan ({tripCount})
@@ -289,6 +316,16 @@ export function DestinationsPage() {
             </div>
           </div>
         </section>
+
+        {/* Interactive Odisha Map for filtered destinations */}
+        {status === 'ready' && showMap && mapStops.length > 0 && (
+          <OdishaDestinationsMap
+            stops={mapStops}
+            heightClass="h-[340px] sm:h-[400px]"
+            title="Odisha Destinations Map"
+            subtitle="Interactive landmark markers for the currently filtered destinations. Click any marker for place links, Google Maps directions, or the full guide."
+          />
+        )}
 
         {/* Loading, Error, Empty, or Populated Grid */}
         {status === 'loading' ? (
@@ -324,11 +361,12 @@ export function DestinationsPage() {
           </div>
         )}
 
-        {/* Transparent Phase 3 temporary dataset note */}
-        <Alert tone="info" title="Temporary local destination dataset">
-          This Phase 3 directory is served from a separated local dataset of 12 curated Odisha
-          destinations rather than a live database. Budget styles are qualitative planning guidance
-          only—no ratings, live ticket prices, or opening hours are invented.
+        {/* Transparent non-live data & coordinate orientation notice */}
+        <Alert tone="info" title="Curated destination guide & non-live travel notice">
+          Destination map pins represent approximate landmark or town centers for route orientation.
+          Budget styles are qualitative planning guidance only—live hotel availability, ticket
+          prices, transport schedules, and daily opening hours are not claimed and should be
+          verified locally before travel.
         </Alert>
       </PageContainer>
     </div>

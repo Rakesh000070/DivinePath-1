@@ -54,6 +54,10 @@ export interface Destination {
   imageAlt: string;
   imageAttribution: string;
   featured: boolean;
+  coordinates?: {
+    lat: number;
+    lng: number;
+  };
 }
 
 export interface DestinationQueryParams {
@@ -64,15 +68,17 @@ export interface DestinationQueryParams {
   sort?: DestinationSortOption;
 }
 
+export type DestinationDataSource = 'mongodb' | 'seed-fallback' | 'temporary-local-dataset';
+
 export interface DestinationQueryResult {
   destinations: Destination[];
   totalCount: number;
-  dataSource: 'temporary-local-dataset';
+  dataSource: DestinationDataSource;
 }
 
 export interface DestinationDetailResult {
   destination: Destination | null;
   nearbyDestinations: Destination[];
   resolvedFromAlias?: boolean;
-  dataSource: 'temporary-local-dataset';
+  dataSource: DestinationDataSource;
 }

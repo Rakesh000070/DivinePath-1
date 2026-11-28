@@ -21,7 +21,11 @@ export function AppShell() {
 
       <Navbar />
 
-      <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex-1 pt-[4.5rem] focus:outline-none print:pt-0"
+      >
         <Outlet />
       </main>
 

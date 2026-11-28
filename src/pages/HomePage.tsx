@@ -250,15 +250,16 @@ export function HomePage() {
             <p className="flex items-start gap-2 leading-relaxed">
               <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
               <span>
-                <strong className="font-semibold text-ivory">Upcoming phases:</strong> Automated
-                AI itinerary generation and interactive budget calculations will be enabled next.
+                <strong className="font-semibold text-ivory">Transparent planning:</strong> Combine
+                AI-generated day-by-day Odisha schedules with deterministic INR cost estimates,
+                route maps, and weather-aware tips.
               </span>
             </p>
             <Link
               to="/budget"
               className="text-xs font-semibold text-gold whitespace-nowrap hover:text-gold-soft underline underline-offset-4 sm:text-sm"
             >
-              Preview Budget Tool
+              Open Budget Calculator
             </Link>
           </div>
         </PageContainer>
@@ -357,7 +358,7 @@ export function HomePage() {
                 Frequently asked questions
               </h2>
               <p className="text-sm leading-relaxed text-charcoal-muted">
-                Quick answers on exploring Odisha today and what arrives in upcoming phases.
+                Quick answers on exploring Odisha, estimating INR budgets, and saving trips.
               </p>
               <div className="flex flex-wrap items-center gap-4 pt-1 text-sm">
                 <Link

@@ -1,28 +1,18 @@
-import { buildTripPlanPayload } from '@/src/lib/tripPlannerValidation';
-import type {
-  TripPlanFormData,
-  TripPlanSubmissionResult,
-} from '@/src/types/tripPlanner';
-
-/**
- * Smart Trip Planner Data-Flow Service (Phase 4)
- * ----------------------------------------------
- * Prepares and validates structured trip-plan requests for the upcoming AI
- * itinerary generation backend. Does NOT fabricate AI-generated itineraries or
- * real travel prices. If a backend endpoint (`VITE_TRIP_PLANNER_API_URL`) is
- * configured in the environment, it posts the normalized payload there; otherwise
- * it saves the prepared request locally and returns a transparent Phase 4 status.
- */
-
-const LAST_REQUEST_STORAGE_KEY = 'odisha_explorer_last_prepared_trip_request_v1';
+import { computeTripDays, parseBudgetInr } from '@/src/lib/tripPlannerValidation';
+import { parseApiResponse } from '@/src/services/authService';
+import { ApiClientError } from '@/src/types/auth';
+import type { GeneratedItineraryResult } from '@/src/types/generatedItinerary';
+import type { TripPlanFormData } from '@/src/types/tripPlanner';
 
 export class TripPlannerServiceError extends Error {
   readonly code: string;
+  readonly status: number;
 
-  constructor(message: string, code = 'TRIP_PLAN_SUBMIT_ERROR') {
+  constructor(message: string, code = 'TRIP_PLAN_SUBMIT_ERROR', status = 500) {
     super(message);
     this.name = 'TripPlannerServiceError';
     this.code = code;
+    this.status = status;
   }
 }
 
@@ -39,95 +29,91 @@ export function computeTripPlanFingerprint(data: TripPlanFormData): string {
   });
 }
 
-function wait(ms: number, signal?: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(new DOMException('Submission cancelled', 'AbortError'));
-      return;
-    }
-
-    const timer = window.setTimeout(() => {
-      signal?.removeEventListener('abort', onAbort);
-      resolve();
-    }, ms);
-
-    function onAbort() {
-      window.clearTimeout(timer);
-      reject(new DOMException('Submission cancelled', 'AbortError'));
-    }
-
-    signal?.addEventListener('abort', onAbort, { once: true });
-  });
+export interface GenerateTripOptions {
+  signal?: AbortSignal;
+  fallbackMode?: 'ai-only' | 'sample-template';
 }
 
-function createLocalRequestId(): string {
-  const suffix = Math.random().toString(36).slice(2, 8).toUpperCase();
-  return `ODI-PLAN-${suffix}`;
-}
-
-export async function submitTripPlanRequest(
+export async function generateTripItinerary(
   data: TripPlanFormData,
-  options?: { signal?: AbortSignal },
-): Promise<TripPlanSubmissionResult> {
-  const payload = buildTripPlanPayload(data);
-  const configuredEndpoint =
-    typeof import.meta !== 'undefined' && import.meta.env
-      ? (import.meta.env.VITE_TRIP_PLANNER_API_URL as string | undefined)
-      : undefined;
+  options?: GenerateTripOptions,
+): Promise<GeneratedItineraryResult> {
+  const budgetAmount = parseBudgetInr(data.totalBudgetInr) ?? 15000;
+  const durationDays = computeTripDays(data) ?? data.durationDays;
 
-  // Optional real backend integration when an API endpoint is explicitly configured
-  if (configuredEndpoint && configuredEndpoint.trim().length > 0) {
-    const response = await fetch(configuredEndpoint.trim(), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal: options?.signal,
-    });
-
-    if (!response.ok) {
-      throw new TripPlannerServiceError(
-        `The trip planner service returned an error (${response.status}). Please review your inputs and try again.`,
-        'BACKEND_HTTP_ERROR',
-      );
-    }
-
-    const body = (await response.json().catch(() => ({}))) as {
-      requestId?: string;
-      message?: string;
-    };
-
-    return {
-      requestId: body.requestId ?? createLocalRequestId(),
-      submittedAt: new Date().toISOString(),
-      status: 'submitted-to-backend',
-      backendIntegrated: true,
-      payload,
-      message:
-        body.message ??
-        'Your Odisha trip preferences were submitted to the configured backend service.',
-    };
-  }
-
-  // Phase 4 local preparation path (no backend server exists in this repository yet)
-  await wait(380, options?.signal);
-
-  const result: TripPlanSubmissionResult = {
-    requestId: createLocalRequestId(),
-    submittedAt: new Date().toISOString(),
-    status: 'prepared-locally',
-    backendIntegrated: false,
-    payload,
-    message:
-      'Your Odisha trip plan request has been validated and structured for itinerary generation. Live AI itinerary generation and verified price estimates will connect to this exact payload in the next phase.',
+  const requestBody = {
+    startingCity: data.startingCity.trim(),
+    destinationSlugs: [...data.selectedDestinationSlugs],
+    customDestinationNotes: data.customDestinationNotes.trim(),
+    timingMode: data.timingMode,
+    ...(data.timingMode === 'dates' && data.startDate ? { startDate: data.startDate } : {}),
+    ...(data.timingMode === 'dates' && data.endDate ? { endDate: data.endDate } : {}),
+    durationDays,
+    travelers: {
+      adults: data.adults,
+      children: data.children,
+    },
+    budget: {
+      amountInr: budgetAmount,
+      scope: data.budgetScope,
+      includesTravelToOdisha: data.includesTravelToOdisha,
+      flexibility: data.budgetFlexibility,
+      accommodationTier: data.accommodationTier,
+      priorityBalance: data.priorityBalance,
+    },
+    transportation: {
+      mode: data.transportMode,
+      costBasis: data.transportCostBasis,
+      notes: data.transportNotes.trim(),
+    },
+    style: {
+      interests: [...data.interests],
+      travelCompanion: data.travelCompanion,
+      travelPace: data.travelPace,
+      dietaryRequirements: data.dietaryRequirements.trim(),
+      accessibilityRequirements: data.accessibilityRequirements.trim(),
+    },
+    fallbackMode: options?.fallbackMode ?? 'ai-only',
   };
 
-  if (typeof window !== 'undefined') {
-    try {
-      window.localStorage.setItem(LAST_REQUEST_STORAGE_KEY, JSON.stringify(result));
-    } catch {
-      // Ignore storage failures gracefully
+  let response: Response;
+  try {
+    response = await fetch('/api/v1/itineraries/generate', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(requestBody),
+      signal: options?.signal,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw err;
     }
+    throw new TripPlannerServiceError(
+      'Unable to reach the itinerary generation server. Check your connection and try again.',
+      'NETWORK_ERROR',
+      0,
+    );
   }
 
-  return result;
+  try {
+    const parsed = await parseApiResponse<GeneratedItineraryResult>(
+      response,
+      'Unable to generate your itinerary right now. Please try again.',
+    );
+    return parsed.data;
+  } catch (err) {
+    if (err instanceof ApiClientError) {
+      const detailMessage = err.details[0]?.message;
+      const combined = detailMessage ? `${err.message} ${detailMessage}` : err.message;
+      throw new TripPlannerServiceError(combined, err.code, err.status);
+    }
+    throw new TripPlannerServiceError(
+      'Unexpected response while generating your itinerary.',
+      'UNKNOWN_ERROR',
+      response.status,
+    );
+  }
 }

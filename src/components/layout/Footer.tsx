@@ -41,7 +41,7 @@ export function Footer() {
               wetlands, forests, and highland journeys.
             </p>
             <p className="text-xs text-gold-soft/90">
-              Phase 2 UI Foundation · Curated travel discovery preview
+              Curated Odisha guides · Deterministic INR budgets · Maps &amp; Weather
             </p>
           </div>
 

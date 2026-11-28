@@ -34,6 +34,10 @@
   --color-primary-foreground: #FFFFFF;
   --color-secondary: #EFEAE0;
   --color-secondary-foreground: #173D32;
+  --color-accent: #EFEAE0;
+  --color-accent-foreground: #173D32;
+  --color-input: #C9C0B0;
+  --color-destructive: #A63628;
   --color-ring: #C66A43;
 
   /* Typography */
@@ -123,5 +127,24 @@
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
+  }
+}
+
+@media print {
+  body {
+    background-color: #ffffff !important;
+    color: #111111 !important;
+  }
+
+  header,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+
+  .print-trip-card {
+    border: 1px solid #d4d4d4 !important;
+    box-shadow: none !important;
+    break-inside: avoid;
   }
 }

@@ -15,13 +15,13 @@ const PRINCIPLES = [
     icon: ShieldCheck,
     title: 'Honest, transparent travel guidance',
     description:
-      'We avoid fabricated live prices, guessed opening hours, or invented transport schedules. Upcoming cost tools will clearly distinguish planning estimates from live booking rates.',
+      'We avoid fabricated live prices, guessed opening hours, or invented weather numbers. Deterministic INR budget tables clearly distinguish planning estimates from live booking rates.',
   },
   {
     icon: Layers,
-    title: 'Built carefully, phase by phase',
+    title: 'Resilient by design',
     description:
-      'Phase 2 establishes an accessible, cohesive UI foundation and curated destination discovery before introducing itinerary generation, budget modeling, and persistent accounts in later phases.',
+      'Maps, live weather forecasts, and AI itinerary generation run through isolated services with clear fallbacks—so destination discovery, deterministic budgeting, and saved trips stay usable even when an external API is unavailable.',
   },
 ];
 
@@ -33,7 +33,7 @@ export function AboutPage() {
       <PageHeader
         eyebrow="About the Platform"
         title="Thoughtful travel planning for Odisha"
-        description="Odisha Explorer AI is being built to make discovering India’s best-kept cultural and natural treasure clearer, calmer, and easier to budget."
+        description="Odisha Explorer AI makes discovering India’s eastern coastal, forest, and highland heritage clearer, calmer, and easier to budget."
         actions={
           <LinkButton to="/destinations" variant="primary" size="md">
             Explore Destinations
@@ -64,23 +64,23 @@ export function AboutPage() {
 
         <Card className="grid gap-6 lg:grid-cols-12 lg:items-center">
           <div className="space-y-2 lg:col-span-8">
-            <p className="text-xs font-semibold text-terracotta-dark">Platform Roadmap</p>
+            <p className="text-xs font-semibold text-terracotta-dark">Platform Capabilities</p>
             <h2 className="font-display text-xl font-semibold text-charcoal sm:text-2xl">
-              Current stage: Phase 2 UI Foundation
+              End-to-end Odisha discovery &amp; planning
             </h2>
             <p className="text-sm leading-relaxed text-charcoal-muted">
-              Today’s release delivers the design system, responsive global navigation, curated
-              Odisha destination directory, detailed location guides, and structured placeholder
-              routes. AI-assisted itinerary planning, interactive budget estimates, and user
-              accounts will follow in subsequent phases.
+              Explore 12 curated Odisha destinations with landmark maps and live weather forecasts,
+              generate structured day-by-day itineraries with Gemini AI or sample templates,
+              evaluate deterministic INR budgets, and save, edit, duplicate, or print private trips
+              in My Trips.
             </p>
           </div>
           <div className="flex flex-wrap gap-3 lg:col-span-4 lg:justify-end">
             <LinkButton to="/plan-trip" variant="primary" size="md">
-              Trip Planner Preview
+              Open Trip Planner
             </LinkButton>
-            <LinkButton to="/contact" variant="secondary" size="md">
-              Contact Us
+            <LinkButton to="/budget" variant="secondary" size="md">
+              Budget Calculator
             </LinkButton>
           </div>
         </Card>
