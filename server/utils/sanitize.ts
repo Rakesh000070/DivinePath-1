@@ -43,3 +43,24 @@ export function containsMongoOperatorKey(value: unknown): boolean {
   }
   return false;
 }
+
+/**
+ * Redacts potential API keys, bearer tokens, and database credentials from
+ * diagnostic log strings so backend logs never expose secrets.
+ */
+export function redactSecretsForLog(input: string, maxLength = 300): string {
+  const sanitized = input
+    .replace(/AIza[0-9A-Za-z_-]{10,}/g, '[REDACTED_API_KEY]')
+    .replace(/\bAQ\.[0-9A-Za-z._-]{15,}/g, '[REDACTED_API_KEY]')
+    .replace(/(key|api[_-]?key|token|secret|password)=([^&\s"']+)/gi, '$1=[REDACTED]')
+    .replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [REDACTED]')
+    .replace(/mongodb(?:\+srv)?:\/\/[^\s"']+/gi, 'mongodb://[REDACTED]')
+    .replace(/[\r\n]+/g, ' ')
+    .trim();
+
+  if (sanitized.length <= maxLength) {
+    return sanitized;
+  }
+  return `${sanitized.slice(0, maxLength)}...`;
+}
+

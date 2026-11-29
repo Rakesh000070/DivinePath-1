@@ -14,7 +14,7 @@ const envSchema = z.object({
   RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().min(1).default(120),
   AUTH_RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().min(1).default(25),
   AI_RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().min(1).default(15),
-  AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(25000),
+  AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(45000),
   LOG_LEVEL: z.enum(['silent', 'error', 'warn', 'info', 'debug']).default('info'),
   ALLOW_SEED_FALLBACK: z.enum(['true', 'false']).optional().default('true'),
   // Server-only auth settings (JWT secret falls back to ephemeral CSPRNG bytes in memory)
@@ -67,6 +67,26 @@ export interface AppConfig {
   readonly externalApiRateLimitMaxRequests: number;
 }
 
+function stripWrappingQuotes(raw: string): string {
+  const trimmed = raw.trim();
+  if (
+    trimmed.length >= 2 &&
+    ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'")))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
+function normalizeEnvSource(source: NodeJS.ProcessEnv): Record<string, string | undefined> {
+  const normalized: Record<string, string | undefined> = {};
+  for (const [key, value] of Object.entries(source)) {
+    normalized[key] = typeof value === 'string' ? stripWrappingQuotes(value) : value;
+  }
+  return normalized;
+}
+
 function parseOriginList(rawCorsOrigins: string, appUrl: string, port: number): string[] {
   const origins = new Set<string>();
 
@@ -96,7 +116,7 @@ function parseOriginList(rawCorsOrigins: string, appUrl: string, port: number): 
 }
 
 function cleanPlaceholderSecret(raw: string, placeholders: string[]): string {
-  const trimmed = raw.trim();
+  const trimmed = stripWrappingQuotes(raw);
   if (!trimmed) return '';
   for (const marker of placeholders) {
     if (trimmed === marker || trimmed.includes(marker)) {
@@ -107,7 +127,7 @@ function cleanPlaceholderSecret(raw: string, placeholders: string[]): string {
 }
 
 export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
-  const parsed = envSchema.safeParse(source);
+  const parsed = envSchema.safeParse(normalizeEnvSource(source));
 
   if (!parsed.success) {
     const issues = parsed.error.issues
@@ -123,7 +143,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
     'YOUR_GEMINI_API_KEY',
   ]);
   const hasGeminiApiKey = Boolean(geminiApiKey);
-  const geminiModel = env.GEMINI_MODEL || 'gemini-4-hydrogen';
+  const geminiModel = stripWrappingQuotes(env.GEMINI_MODEL) || 'gemini-4-hydrogen';
 
   const googleMapsServerApiKey = cleanPlaceholderSecret(env.GOOGLE_MAPS_API_KEY, [
     'YOUR_GOOGLE_MAPS_API_KEY',

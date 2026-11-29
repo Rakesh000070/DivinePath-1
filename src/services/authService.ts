@@ -31,16 +31,38 @@ function extractFieldIssues(details: unknown): ApiFieldIssue[] {
   const issues: ApiFieldIssue[] = [];
   for (const item of details) {
     if (item && typeof item === 'object' && 'message' in item) {
-      const record = item as { path?: unknown; message?: unknown };
+      const record = item as { path?: unknown; field?: unknown; message?: unknown };
       if (typeof record.message === 'string') {
+        const issuePath =
+          typeof record.path === 'string'
+            ? record.path
+            : typeof record.field === 'string'
+              ? record.field
+              : undefined;
         issues.push({
-          path: typeof record.path === 'string' ? record.path : undefined,
+          path: issuePath,
           message: record.message,
         });
       }
     }
   }
   return issues;
+}
+
+function buildNonJsonErrorMessage(status: number, fallbackErrorMessage: string): string {
+  if (status === 504 || status === 408) {
+    return 'The itinerary generation request timed out before the server responded. Please try again.';
+  }
+  if (status === 502 || status === 503) {
+    return `The backend itinerary service is temporarily unavailable (HTTP ${status}). Please try again shortly.`;
+  }
+  if (status === 404) {
+    return 'The backend API route was not found (HTTP 404). Make sure the full-stack Express server is running.';
+  }
+  if (status >= 400) {
+    return `${fallbackErrorMessage} (HTTP ${status})`;
+  }
+  return 'The server returned an unexpected non-JSON response. Ensure the backend API server is running properly.';
 }
 
 export async function parseApiResponse<T>(
@@ -51,9 +73,9 @@ export async function parseApiResponse<T>(
   try {
     json = await response.json();
   } catch {
-    throw new ApiClientError(fallbackErrorMessage, {
+    throw new ApiClientError(buildNonJsonErrorMessage(response.status, fallbackErrorMessage), {
       status: response.status,
-      code: 'INVALID_RESPONSE',
+      code: response.status === 504 || response.status === 408 ? 'AI_TIMEOUT' : 'INVALID_RESPONSE',
     });
   }
 
@@ -70,6 +92,12 @@ export async function parseApiResponse<T>(
   }
 
   const okBody = json as ApiSuccessEnvelope<T>;
+  if (!okBody || okBody.success !== true || okBody.data === undefined) {
+    throw new ApiClientError(fallbackErrorMessage, {
+      status: response.status,
+      code: 'INVALID_RESPONSE',
+    });
+  }
   return { data: okBody.data, meta: okBody.meta };
 }
 

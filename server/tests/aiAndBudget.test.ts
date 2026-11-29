@@ -9,10 +9,12 @@ import { DestinationService } from '../services/destination.service.ts';
 import { selectEligibleDestinations } from '../services/destinationSelection.service.ts';
 import { parseAndValidateAiItineraryOutput } from '../services/itineraryGenerator.service.ts';
 import { AppError } from '../utils/AppError.ts';
-import type {
-  StructuredAiProvider,
-  StructuredAiRequest,
+import {
+  mapGeminiError,
+  type StructuredAiProvider,
+  type StructuredAiRequest,
 } from '../utils/geminiClient.ts';
+import { redactSecretsForLog } from '../utils/sanitize.ts';
 import {
   generateItineraryBodySchema,
   type GenerateItineraryBody,
@@ -540,5 +542,104 @@ describe('Phase 7 — Deterministic Budget Engine & AI Itinerary Generation', ()
     assert.equal(authSave.status, 201);
     assert.equal(authSave.body.data.days.length, 4);
     assert.equal(authSave.body.data.days[0].destinationSlug, 'puri');
+  });
+
+  it('maps Gemini upstream auth, revoked-key, restriction, quota, model, and bad-request errors accurately', () => {
+    const revoked = mapGeminiError(
+      Object.assign(new Error('Your API key was reported as leaked. Please use another API key.'), {
+        status: 403,
+      }),
+    );
+    assert.equal(revoked.statusCode, 503);
+    assert.equal(revoked.code, 'AI_KEY_REVOKED');
+
+    const serviceDisabled = mapGeminiError(
+      Object.assign(
+        new Error('Requests to this API generativelanguage.googleapis.com are blocked (API_KEY_SERVICE_BLOCKED).'),
+        { status: 403 },
+      ),
+    );
+    assert.equal(serviceDisabled.statusCode, 503);
+    assert.equal(serviceDisabled.code, 'AI_API_NOT_ENABLED');
+
+    const referrerBlocked = mapGeminiError(
+      Object.assign(new Error('API_KEY_HTTP_REFERRER_BLOCKED: Requests from referer are blocked.'), {
+        status: 403,
+      }),
+    );
+    assert.equal(referrerBlocked.statusCode, 503);
+    assert.equal(referrerBlocked.code, 'AI_KEY_RESTRICTED');
+
+    const invalidKey = mapGeminiError(
+      Object.assign(new Error('API_KEY_INVALID: API key not valid.'), { status: 400 }),
+    );
+    assert.equal(invalidKey.statusCode, 503);
+    assert.equal(invalidKey.code, 'AI_INVALID_API_KEY');
+
+    const quota = mapGeminiError(
+      Object.assign(new Error('RESOURCE_EXHAUSTED: Quota exceeded'), { status: 429 }),
+    );
+    assert.equal(quota.statusCode, 429);
+    assert.equal(quota.code, 'AI_QUOTA_EXCEEDED');
+
+    const missingModel = mapGeminiError(
+      Object.assign(new Error('Model not_found'), { status: 404 }),
+    );
+    assert.equal(missingModel.statusCode, 503);
+    assert.equal(missingModel.code, 'AI_MODEL_NOT_FOUND');
+
+    const badArg = mapGeminiError(
+      Object.assign(new Error('INVALID_ARGUMENT: schema mismatch'), { status: 400 }),
+    );
+    assert.equal(badArg.statusCode, 502);
+    assert.equal(badArg.code, 'AI_INVALID_REQUEST');
+  });
+
+  it('strips accidental wrapping quotes in env config, redacts secrets in logs, and permits same-origin CORS while blocking untrusted origins', async () => {
+    const quotedCfg = loadConfig({
+      NODE_ENV: '"test"',
+      PORT: '"3000"',
+      GEMINI_API_KEY: '"test-key-without-quotes-123456"',
+      GEMINI_MODEL: '"gemini-4-hydrogen"',
+      APP_URL: '"https://preview.example.com"',
+    });
+    assert.equal(quotedCfg.geminiApiKey, 'test-key-without-quotes-123456');
+    assert.equal(quotedCfg.geminiModel, 'gemini-4-hydrogen');
+    assert.ok(quotedCfg.corsAllowedOrigins.includes('https://preview.example.com'));
+
+    const scrubbed = redactSecretsForLog(
+      'Failed key=supersecret123 AIzaSyTestFakeKeyValue1234567890 AQ.FakeVertexKeyValue1234567890 Bearer eyJhbGciOiJIUzI1NiJ9 mongodb+srv://user:pass@cluster.mongodb.net/db',
+    );
+    assert.equal(scrubbed.includes('supersecret123'), false);
+    assert.equal(scrubbed.includes('AIzaSyTestFakeKeyValue1234567890'), false);
+    assert.equal(scrubbed.includes('AQ.FakeVertexKeyValue1234567890'), false);
+    assert.equal(scrubbed.includes('eyJhbGciOiJIUzI1NiJ9'), false);
+    assert.equal(scrubbed.includes('user:pass'), false);
+
+    const stubProvider: StructuredAiProvider = {
+      modelName: 'cors-test-stub',
+      async generateStructuredJson() {
+        return createValidAiResponseJson(4);
+      },
+    };
+    const { app } = buildTestHarness({ aiProvider: stubProvider });
+
+    // Same-host reverse-proxied Origin must be allowed even if not listed in APP_URL
+    const sameOriginRes = await request(app)
+      .post('/api/v1/itineraries/generate')
+      .set('X-Forwarded-Proto', 'https')
+      .set('X-Forwarded-Host', 'shared-preview.example.run.app')
+      .set('Origin', 'https://shared-preview.example.run.app')
+      .send(buildBaseRequest());
+    assert.equal(sameOriginRes.status, 200);
+    assert.equal(sameOriginRes.body.success, true);
+
+    // Untrusted cross-origin must still be rejected with 403 CORS_ORIGIN_DENIED
+    const blockedRes = await request(app)
+      .post('/api/v1/itineraries/generate')
+      .set('Origin', 'https://untrusted-attacker.example.com')
+      .send(buildBaseRequest());
+    assert.equal(blockedRes.status, 403);
+    assert.equal(blockedRes.body.error.code, 'CORS_ORIGIN_DENIED');
   });
 });

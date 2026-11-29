@@ -14,14 +14,35 @@ import {
 } from '../validators/itinerary.validator.ts';
 
 export function createItineraryRouter(
-  cfg: Pick<AppConfig, 'rateLimitWindowMs' | 'aiRateLimitMaxRequests'>,
+  cfg: Pick<AppConfig, 'rateLimitWindowMs' | 'aiRateLimitMaxRequests' | 'logLevel'>,
   itineraryService: ItineraryService,
   itineraryGeneratorService: ItineraryGeneratorService,
   requireAuth: RequestHandler,
 ): Router {
   const router = Router();
-  const controller = createItineraryController(itineraryService, itineraryGeneratorService);
+  const controller = createItineraryController(
+    itineraryService,
+    itineraryGeneratorService,
+    cfg.logLevel,
+  );
   const aiRateLimiter = createAiGenerationRateLimiter(cfg);
+
+  const logGenerateReceived: RequestHandler = (req, res, next) => {
+    if (cfg.logLevel !== 'silent' && cfg.logLevel !== 'error' && cfg.logLevel !== 'warn') {
+      const bodyObj = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+      console.info(
+        `[ai-itinerary] ${JSON.stringify({
+          timestamp: new Date().toISOString(),
+          stage: 'request_received',
+          requestId: typeof res.locals.requestId === 'string' ? res.locals.requestId : undefined,
+          hasBody: Boolean(req.body && typeof req.body === 'object'),
+          timingMode: typeof bodyObj.timingMode === 'string' ? bodyObj.timingMode : null,
+          fallbackMode: typeof bodyObj.fallbackMode === 'string' ? bodyObj.fallbackMode : 'ai-only',
+        })}`,
+      );
+    }
+    next();
+  };
 
   /**
    * Stateless AI itinerary generation & deterministic budget calculation.
@@ -30,6 +51,7 @@ export function createItineraryRouter(
    */
   router.post(
     '/generate',
+    logGenerateReceived,
     aiRateLimiter,
     validateRequest({ body: generateItineraryBodySchema }),
     asyncHandler(controller.generate),

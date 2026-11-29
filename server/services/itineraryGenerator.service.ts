@@ -555,10 +555,39 @@ function toSaveableDays(aiDays: AiItineraryOutput['days']): IItineraryDayStop[] 
 export class ItineraryGeneratorService {
   private readonly destinationService: DestinationService;
   private readonly aiProvider: StructuredAiProvider;
+  private readonly logLevel: 'silent' | 'error' | 'warn' | 'info' | 'debug';
 
-  constructor(destinationService: DestinationService, aiProvider: StructuredAiProvider) {
+  constructor(
+    destinationService: DestinationService,
+    aiProvider: StructuredAiProvider,
+    logLevel: 'silent' | 'error' | 'warn' | 'info' | 'debug' = 'info',
+  ) {
     this.destinationService = destinationService;
     this.aiProvider = aiProvider;
+    this.logLevel = logLevel;
+  }
+
+  private logStage(
+    level: 'info' | 'warn' | 'error',
+    stage: string,
+    fields: Record<string, unknown>,
+  ): void {
+    if (this.logLevel === 'silent') return;
+    if (this.logLevel === 'error' && level !== 'error') return;
+    if (this.logLevel === 'warn' && level === 'info') return;
+
+    const line = `[ai-itinerary] ${JSON.stringify({
+      timestamp: new Date().toISOString(),
+      stage,
+      ...fields,
+    })}`;
+    if (level === 'error') {
+      console.error(line);
+    } else if (level === 'warn') {
+      console.warn(line);
+    } else {
+      console.info(line);
+    }
   }
 
   async estimateBudget(input: GenerateItineraryBody): Promise<{
@@ -579,12 +608,26 @@ export class ItineraryGeneratorService {
     };
   }
 
-  async generate(input: GenerateItineraryBody): Promise<GeneratedItineraryResult> {
+  async generate(
+    input: GenerateItineraryBody,
+    options?: { requestId?: string },
+  ): Promise<GeneratedItineraryResult> {
+    const requestId = options?.requestId;
+
     // Step 1: Retrieve eligible Odisha destination candidates & enforce geographical/pacing constraints
     const selection = await selectEligibleDestinations(input, this.destinationService);
 
     // Step 2: Run deterministic INR budget calculation independently of the AI
     const budget = calculateDeterministicBudget(input, selection);
+
+    this.logStage('info', 'destinations_and_budget_ready', {
+      requestId,
+      durationDays: selection.effectiveDurationDays,
+      eligibleCount: selection.eligibleDestinations.length,
+      clusterCount: selection.primaryRegionClusters.length,
+      fallbackMode: input.fallbackMode,
+      budgetStatus: budget.budgetStatus,
+    });
 
     let aiOutput: AiItineraryOutput;
     let generationSource: GenerationSource = 'gemini-ai';
@@ -595,22 +638,42 @@ export class ItineraryGeneratorService {
       aiOutput = buildSampleDataFallbackOutput(input, selection, budget);
       generationSource = 'sample-data-fallback';
       modelUsed = null;
+      this.logStage('info', 'sample_fallback_built', {
+        requestId,
+        daysCount: aiOutput.days.length,
+      });
     } else {
       // Step 3: Invoke server-side Gemini API with validated preferences & eligible catalog data
       const rawJson = await this.aiProvider.generateStructuredJson({
         systemInstruction: buildSystemInstruction(),
         prompt: buildUserPrompt(input, selection, budget),
         responseSchema: getItineraryResponseSchema(),
+        requestId,
       });
 
       // Step 4: Validate and safely repair minor AI output issues; reject malformed JSON/schedules
-      const validated = parseAndValidateAiItineraryOutput(
-        rawJson,
-        selection.effectiveDurationDays,
-        selection.eligibleDestinations,
-      );
-      aiOutput = validated.output;
-      repairedOutput = validated.repaired;
+      try {
+        const validated = parseAndValidateAiItineraryOutput(
+          rawJson,
+          selection.effectiveDurationDays,
+          selection.eligibleDestinations,
+        );
+        aiOutput = validated.output;
+        repairedOutput = validated.repaired;
+        this.logStage('info', 'response_parsed_and_validated', {
+          requestId,
+          daysCount: aiOutput.days.length,
+          repairedOutput,
+        });
+      } catch (err) {
+        this.logStage('error', 'response_parse_validation_failed', {
+          requestId,
+          errorCode: err instanceof AppError ? err.code : 'UNKNOWN',
+          httpStatus: err instanceof AppError ? err.statusCode : 500,
+          message: err instanceof Error ? err.message : String(err),
+        });
+        throw err;
+      }
     }
 
     const mergedWarnings = dedupeTrimmed(

@@ -32,6 +32,7 @@ import { MyTripsPage } from '../pages/MyTripsPage.tsx';
 import { NotFoundPage } from '../pages/NotFoundPage.tsx';
 import { PlanTripPage } from '../pages/PlanTripPage.tsx';
 import { RegisterPage } from '../pages/RegisterPage.tsx';
+import { parseApiResponse } from '../services/authService.ts';
 import {
   buildGoogleMapsDirectionsUrl,
   buildGoogleMapsMultiStopRouteUrl,
@@ -39,6 +40,7 @@ import {
   mapPlannerTransportToDirectionsMode,
   resolveDestinationCoordinates,
 } from '../services/externalDataService.ts';
+import { ApiClientError } from '../types/auth.ts';
 
 function renderRouteHtml(initialEntry: string): string {
   return renderToStaticMarkup(
@@ -286,5 +288,45 @@ describe('Phase 9: Frontend Routes, Accessibility, Assets, Validation & Fallback
     assert.ok(groupRes.body.data.budget.shortfallInr > 0);
     assert.equal(groupRes.body.data.budget.budgetStatus, 'over-budget');
     assert.ok(groupRes.body.data.budget.lowerCostAlternatives.length > 0);
+  });
+
+  it('preserves specific API error details and status-aware non-JSON error diagnostics in parseApiResponse', async () => {
+    const validationResponse = new Response(
+      JSON.stringify({
+        success: false,
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Invalid request input.',
+          details: [{ field: 'body.durationDays', message: 'AI generation supports trips up to 21 days.' }],
+        },
+      }),
+      { status: 400, headers: { 'Content-Type': 'application/json' } },
+    );
+
+    await assert.rejects(
+      () => parseApiResponse(validationResponse, 'Fallback message'),
+      (err: unknown) => {
+        assert.ok(err instanceof ApiClientError);
+        assert.equal(err.code, 'VALIDATION_ERROR');
+        assert.equal(err.details[0]?.path, 'body.durationDays');
+        assert.match(err.details[0]?.message ?? '', /21 days/);
+        return true;
+      },
+    );
+
+    const gatewayTimeoutResponse = new Response('<html>504 Gateway Timeout</html>', {
+      status: 504,
+      headers: { 'Content-Type': 'text/html' },
+    });
+
+    await assert.rejects(
+      () => parseApiResponse(gatewayTimeoutResponse, 'Unable to generate your itinerary right now.'),
+      (err: unknown) => {
+        assert.ok(err instanceof ApiClientError);
+        assert.equal(err.code, 'AI_TIMEOUT');
+        assert.match(err.message, /timed out/i);
+        return true;
+      },
+    );
   });
 });

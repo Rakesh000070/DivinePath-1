@@ -13,11 +13,43 @@ import type {
 export function createItineraryController(
   itineraryService: ItineraryService,
   itineraryGeneratorService: ItineraryGeneratorService,
+  logLevel: 'silent' | 'error' | 'warn' | 'info' | 'debug' = 'info',
 ) {
+  function logGenerateStage(stage: string, fields: Record<string, unknown>): void {
+    if (logLevel === 'silent' || logLevel === 'error' || logLevel === 'warn') return;
+    console.info(
+      `[ai-itinerary] ${JSON.stringify({
+        timestamp: new Date().toISOString(),
+        stage,
+        ...fields,
+      })}`,
+    );
+  }
+
   return {
     async generate(_req: Request, res: Response): Promise<void> {
+      const requestId = typeof res.locals.requestId === 'string' ? res.locals.requestId : undefined;
       const body = res.locals.validated?.body as GenerateItineraryBody;
-      const result = await itineraryGeneratorService.generate(body);
+
+      logGenerateStage('validation_passed', {
+        requestId,
+        durationDays: body.durationDays,
+        destinationCount: body.destinationSlugs.length,
+        timingMode: body.timingMode,
+        fallbackMode: body.fallbackMode,
+      });
+
+      const result = await itineraryGeneratorService.generate(body, { requestId });
+
+      logGenerateStage('response_sent', {
+        requestId,
+        status: 200,
+        generationSource: result.generationSource,
+        modelUsed: result.modelUsed,
+        daysCount: result.itinerary.days.length,
+        repairedOutput: result.repairedOutput,
+      });
+
       sendSuccess(res, result, {
         meta: {
           generationSource: result.generationSource,

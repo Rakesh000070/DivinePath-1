@@ -22,31 +22,37 @@ export function createHelmetMiddleware(): RequestHandler {
 
 /**
  * Explicit CORS allowlist (never wildcard with credentials).
- * Allows same-origin / server-to-server requests without an Origin header,
- * configured APP_URL / CORS_ORIGINS, and local dev origins.
+ * Allows same-origin requests (whether without an Origin header or when Origin matches
+ * the request's own Host / X-Forwarded-Host), configured APP_URL / CORS_ORIGINS, and local dev origins.
  */
 export function createCorsMiddleware(cfg: Pick<AppConfig, 'corsAllowedOrigins'>): RequestHandler {
   const allowed = new Set(cfg.corsAllowedOrigins);
 
-  return cors({
-    origin(origin, callback) {
-      if (!origin) {
-        callback(null, true);
-        return;
-      }
+  return cors((req, callback) => {
+    const origin = req.header('origin');
+    const forwardedHost = req.header('x-forwarded-host')?.split(',')[0]?.trim();
+    const requestHost = forwardedHost || req.get('host');
+    const forwardedProto = req.header('x-forwarded-proto')?.split(',')[0]?.trim();
+    const requestProto = forwardedProto || req.protocol || 'http';
+    const selfOrigin = requestHost ? `${requestProto}://${requestHost}` : null;
 
-      if (allowed.has(origin)) {
-        callback(null, true);
-        return;
-      }
+    const isSameOrigin =
+      Boolean(origin && selfOrigin && origin.toLowerCase() === selfOrigin.toLowerCase()) ||
+      Boolean(origin && requestHost && (origin === `https://${requestHost}` || origin === `http://${requestHost}`));
 
-      callback(new AppError('Origin is not permitted by CORS policy.', 403, 'CORS_ORIGIN_DENIED'));
-    },
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id', 'X-Requested-With'],
-    exposedHeaders: ['X-Request-Id', 'RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset'],
-    credentials: false,
-    maxAge: 600,
+    if (!origin || isSameOrigin || allowed.has(origin)) {
+      callback(null, {
+        origin: true,
+        methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+        allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id', 'X-Requested-With'],
+        exposedHeaders: ['X-Request-Id', 'RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset'],
+        credentials: false,
+        maxAge: 600,
+      });
+      return;
+    }
+
+    callback(new AppError('Origin is not permitted by CORS policy.', 403, 'CORS_ORIGIN_DENIED'));
   });
 }
 

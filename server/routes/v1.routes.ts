@@ -39,6 +39,7 @@ export function createV1Router(
   const itineraryGeneratorService = new ItineraryGeneratorService(
     destinationService,
     resolvedAiProvider,
+    cfg.logLevel,
   );
   const resolvedWeatherClient = weatherClient ?? createWeatherClientFromConfig(cfg);
   const weatherService = new WeatherService(

@@ -4,6 +4,7 @@ import { ZodError } from 'zod';
 import type { AppConfig } from '../config/env.ts';
 import { AppError } from '../utils/AppError.ts';
 import { sendError } from '../utils/apiResponse.ts';
+import { redactSecretsForLog } from '../utils/sanitize.ts';
 
 export function apiNotFoundHandler(req: Request, res: Response): void {
   sendError(
@@ -17,13 +18,32 @@ export function apiNotFoundHandler(req: Request, res: Response): void {
 export function createErrorHandler(
   cfg: Pick<AppConfig, 'isProduction' | 'logLevel'>,
 ): ErrorRequestHandler {
-  return (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  return (err: unknown, req: Request, res: Response, _next: NextFunction) => {
     if (res.headersSent) {
       return;
     }
 
     // 1. Operational AppError instances
     if (err instanceof AppError) {
+      if (
+        cfg.logLevel !== 'silent' &&
+        req.originalUrl.startsWith('/api/v1/itineraries/generate')
+      ) {
+        const logPayload = {
+          timestamp: new Date().toISOString(),
+          stage: err.code === 'VALIDATION_ERROR' ? 'validation_failed' : 'request_failed',
+          requestId: typeof res.locals.requestId === 'string' ? res.locals.requestId : undefined,
+          httpStatus: err.statusCode,
+          errorCode: err.code,
+          detailFields: err.details?.map((d) => d.field).filter(Boolean) ?? [],
+          message: redactSecretsForLog(err.message),
+        };
+        if (err.statusCode >= 500) {
+          console.error(`[ai-itinerary] ${JSON.stringify(logPayload)}`);
+        } else if (cfg.logLevel !== 'error') {
+          console.warn(`[ai-itinerary] ${JSON.stringify(logPayload)}`);
+        }
+      }
       sendError(res, err.statusCode, err.code, err.message, err.details);
       return;
     }
