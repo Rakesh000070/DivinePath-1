@@ -411,7 +411,14 @@ export class GeminiStructuredProvider implements StructuredAiProvider {
         lastError = err;
         const durationMs = Date.now() - attemptStart;
         const upstreamStatus = getHttpStatusFromError(err);
-        const mapped = mapGeminiError(err);
+        let mapped = mapGeminiError(err);
+        if (mapped.code === 'AI_INVALID_API_KEY' && this.cfg.geminiApiKey.startsWith('AQ.')) {
+          mapped = new AppError(
+            'The configured server GEMINI_API_KEY appears to be a Vertex AI Express (AQ.*) key, which is not accepted by the Gemini Developer API. Configure a standard Gemini API key from Google AI Studio (AIza...) in server secrets or remove the custom override.',
+            503,
+            'AI_INVALID_API_KEY',
+          );
+        }
 
         this.logStage('error', 'gemini_request_failed', {
           requestId: request.requestId,
